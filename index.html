@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerpeTraders Prop Rule Checker</title>
+<meta name="description" content="Check your prop firm account against its rules: daily loss room, max drawdown room, profit target, consistency, and the most you can risk on your next trade.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7 5 12.5 12 15 7-2.5 12-8 12-15V7z' fill='%23b65cff'/%3E%3Cpath d='m10 16 4 4 8-8' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#05060f;--panel:#0c0f22;--panel2:#11152e;--line:#1f2547;--text:#e9ecff;--muted:#8a90b8;--purple:#b65cff;--blue:#3d94ff;--green:#22e39a;--amber:#ffb547;--red:#ff4d6d;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#2a145a55,transparent),var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+a{color:var(--blue)}
+header{display:flex;align-items:center;gap:14px;padding:18px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:900;letter-spacing:.5px;font-size:20px}.logo em{font-style:normal;color:var(--purple)}
+.sub{color:var(--muted);font-size:13px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px;display:grid;grid-template-columns:380px 1fr;gap:20px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.card h2{margin:0 0 12px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--purple)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 10px;font:inherit}
+input:focus,select:focus{outline:2px solid var(--purple);outline-offset:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{border-color:var(--purple)}.btn.go{background:linear-gradient(90deg,#7b3cff,#3d94ff);border:0;font-weight:700}
+.accs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.acc{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:13px}
+.acc.on{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple) inset}
+.status{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:var(--r);font-weight:800;font-size:18px;margin-bottom:16px}
+.status small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.s-ok{background:#22e39a1a;border:1px solid #22e39a55}.s-warn{background:#ffb5471a;border:1px solid #ffb54766}.s-bad{background:#ff4d6d1f;border:1px solid #ff4d6d77}.s-win{background:#3d94ff1f;border:1px solid #3d94ff77}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.meter .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.meter .name{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.meter .big{font-size:26px;font-weight:900;margin:6px 0 2px}
+.bar{height:10px;border-radius:99px;background:#ffffff10;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .3s}
+.ok{color:var(--green)}.warn{color:var(--amber)}.bad{color:var(--red)}.na{color:var(--muted)}
+.kv{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:3px}.kv b{color:var(--text);font-weight:600}
+.next .big{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:6px 4px;border-bottom:1px solid var(--line)}td:first-child{color:var(--muted)}
+.rules li{margin:4px 0;color:#cfd3f5;font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#b65cff22;color:#d9b4ff;margin-left:6px}
+footer{max-width:1180px;margin:0 auto;padding:6px 20px 40px;color:var(--muted);font-size:12px}
+.custom{display:none}.custom.show{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Perpe<em>Traders</em> Prop Rule Checker</div>
+  <div class="sub">Know exactly how much room you have before you break a rule.</div>
+</header>
+
+<div class="wrap">
+  <section>
+    <div class="card">
+      <h2>Your accounts</h2>
+      <div class="accs" id="accs"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn go" id="addAcc">+ Add account</button>
+        <button class="btn" id="delAcc">Remove this one</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Account setup</h2>
+      <label>Nickname</label><input id="nick" placeholder="e.g. MFP Elite 25K #1">
+      <label>Firm</label><select id="firm"></select>
+      <label>Program</label><select id="prog"></select>
+      <label>Account size ($)</label><select id="sizeSel"></select><input id="sizeIn" type="number" min="0" step="100" style="display:none;margin-top:6px" placeholder="Starting balance">
+      <div class="custom" id="customBox">
+        <div class="row">
+          <div><label>Profit target %</label><input id="cTarget" type="number" step="0.1" placeholder="0 = none"></div>
+          <div><label>Min trading days</label><input id="cMinDays" type="number" step="1" placeholder="0 = none"></div>
+        </div>
+        <div class="row">
+          <div><label>Daily loss %</label><input id="cDll" type="number" step="0.1" placeholder="0 = none"></div>
+          <div><label>Daily loss is a % of</label><select id="cDllOf"><option value="start">Starting balance</option><option value="day">Day-start balance</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Max drawdown %</label><input id="cMdd" type="number" step="0.1"></div>
+          <div><label>Drawdown type</label><select id="cMddType"><option value="static">Static</option><option value="trail">Trailing (high-water mark)</option><option value="lock">Trailing, locks at start</option></select></div>
+        </div>
+        <label>Consistency: best day must be ≤ this % of total profit</label><input id="cCons" type="number" step="1" placeholder="0 = none">
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Right now</h2>
+      <label>Current equity ($) <span class="tag">incl. open P&amp;L</span></label><input id="equity" type="number" step="0.01">
+      <label id="dayLbl">Balance at the start of today ($)</label><input id="dayStart" type="number" step="0.01">
+      <div class="hint" id="dayHint"></div>
+      <div id="hwmBox"><label>Highest balance ever ($)</label><input id="hwm" type="number" step="0.01"><div class="hint">Only matters for trailing drawdown.</div></div>
+      <div class="row">
+        <div><label>Days traded</label><input id="days" type="number" step="1" min="0"></div>
+        <div id="bestBox"><label>Best single day profit ($)</label><input id="best" type="number" step="0.01"></div>
+      </div>
+      <h2 style="margin-top:18px">Next trade</h2>
+      <div class="row">
+        <div><label>Stop distance (%)</label><input id="stopPct" type="number" step="0.01" value="0.5"></div>
+        <div><label>Keep a buffer of ($)</label><input id="buffer" type="number" step="1" value="0"></div>
+      </div>
+      <div class="hint">The buffer covers fees and slippage so a stop-out doesn't land you right on the line.</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="status s-ok" id="status"></div>
+    <div class="grid">
+      <div class="card meter" id="mDll"></div>
+      <div class="card meter" id="mMdd"></div>
+      <div class="card meter" id="mTgt"></div>
+      <div class="card meter next" id="mNext"></div>
+      <div class="card meter" id="mCons"></div>
+      <div class="card meter" id="mDays"></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>This program's rules</h2>
+      <table id="ruleTable"></table>
+      <ul class="rules" id="ruleNotes"></ul>
+      <div class="hint" id="ruleSrc"></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  Rules were taken from each firm's own rule pages on <b>December 17, 2026</b>. Firms change their rules, so always double-check your firm's site and your dashboard. Your accounts are saved only in this browser.
+  For education and convenience only. Not financial advice. Made by <b>The PerpeTraders</b> · <a href="https://discord.gg/cGeXfGw3GN" target="_blank" rel="noopener">Join the Discord</a>
+</footer>
+
+<script>
+// ---------- Rule presets (official sources, read 2026-12-17) ----------
+const NY='America/New_York', UTC='UTC';
+const FIRMS={
+ mfp:{name:'MyFundedPerps',src:'https://myfundedperpetuals.com/faq',progs:{
+  select:{name:'Select (1-Step)',sizes:[10000,25000,50000,100000],target:9,dll:3,dllOf:'start',dayBasis:'equity',reset:{tz:NY,h:0,m:0},mdd:3,mddType:'static',cons:0,minDays:0,
+   notes:['Daily loss is 3% of your starting balance, measured from your equity at the start of the day (midnight New York).','Profit target is measured on equity, including open P&L.','Max drawdown is static from your starting balance. It locks at your starting balance after your first funded withdrawal.','No consistency rule, no minimum days. You must place at least one trade every 30 days in the evaluation (every 7 days once funded).','Funded: red-folder news rule. Fills from 2 minutes before to 2 minutes after a high-impact release are flagged.']},
+  elite3:{name:'Elite (1-Step), 3% daily loss',sizes:[5000,10000,25000,50000],target:10,dll:3,dllOf:'start',dayBasis:'equity',reset:{tz:NY,h:0,m:0},mdd:5,mddType:'static',cons:0,minDays:0,
+   notes:['Daily loss is 3% of your starting balance from the start of the day (midnight New York).','Max drawdown is 5% static and never moves, even after payouts.','No consistency rule, no minimum days. Trade at least once every 30 days in the evaluation.','Max 15 open positions and 20 resting orders per account.']},
+  eliteNo:{name:'Elite (1-Step), no daily loss',sizes:[5000,10000,25000,50000],target:10,dll:0,mdd:5,mddType:'static',cons:0,minDays:0,
+   notes:['No daily loss limit on this option.','Max drawdown is 5% static and never moves, even after payouts.','No consistency rule, no minimum days. Trade at least once every 30 days in the evaluation.']},
+  direct:{name:'Direct (funded from day 1)',sizes:[2500,5000,10000,25000],target:0,dll:0,mdd:4,mddType:'static',cons:0,minDays:0,
+   notes:['No profit target and no daily loss limit.','Max drawdown is 4% static. Equity exactly at the floor is allowed.','Trade at least once every 7 days.','Red-folder news rule applies (funded).']}
+ }},
+ breakout:{name:'Breakout',src:'https://intercom.help/breakoutprop/en/collections/13572090-account-rules',progs:{
+  classic:{name:'1-Step Classic',sizes:[5000,10000,25000,50000,100000],target:10,dll:3,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:30},mdd:6,mddType:'static',cons:0,minDays:0,
+   notes:['Daily loss is 3% of your balance at 00:30 UTC (open positions not counted in that snapshot).','Max drawdown is 6% static from your starting balance.','Upgrade target: $500 / $1,000 / $2,500 / $5,000 / $10,000 by size (10%).','Holding over the weekend is allowed.','Breakout\'s help pages don\'t state a consistency rule or minimum days for this program.']},
+  pro:{name:'1-Step Pro',sizes:[5000,10000,25000,50000,100000,200000],target:12,dll:3,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:30},mdd:5,mddType:'static',cons:0,minDays:0,
+   notes:['Daily loss is 3% of your balance at 00:30 UTC.','Max drawdown is 5% static from your starting balance.','Upgrade target is 12% ($600 on 5K up to $24,000 on 200K).','Holding over the weekend is allowed.']}
+ }},
+ hypernova:{name:'Hypernova',src:'https://hypernova.xyz/docs/rulebook',progs:{
+  tight:{name:'Tight risk',sizes:[5000,10000,25000,50000,100000,200000],sizeFree:true,target:9,dll:3,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:0},mdd:3,mddType:'static',cons:0,minDays:0,notes:[]},
+  low:{name:'Low risk',sizes:[5000,10000,25000,50000,100000,200000],sizeFree:true,target:10,dll:3,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:0},mdd:6,mddType:'static',cons:0,minDays:0,notes:[]},
+  medium:{name:'Medium risk',sizes:[5000,10000,25000,50000,100000,200000],sizeFree:true,target:10,dll:4,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:0},mdd:7,mddType:'static',cons:0,minDays:0,notes:[]},
+  high:{name:'High risk (limited releases)',sizes:[5000,10000,25000,50000,100000,200000],sizeFree:true,target:10,dll:5,dllOf:'day',dayBasis:'balance',reset:{tz:UTC,h:0,m:0},mdd:8,mddType:'static',cons:0,minDays:0,notes:[]}
+ }},
+ custom:{name:'Other firm (enter rules)',src:'',progs:{custom:{name:'Custom rules',sizes:[],sizeFree:true,notes:['Enter your firm\'s numbers on the left. Check its rule page for how the daily loss is measured.']}}}
+};
+const HN_NOTES=['Daily loss is measured from your closing balance at 00:00 UTC; any touch by your equity (incl. open trades) is a breach.','Max drawdown is static from your starting balance and never moves.','Profit target is on equity. No consistency rule, no minimum days, no time limit.','News trading and weekend holding are allowed.','Payouts lower that day\'s daily-loss floor by the payout amount.'];
+for(const k in FIRMS.hypernova.progs) FIRMS.hypernova.progs[k].notes=HN_NOTES;
+
+// ---------- State ----------
+const KEY='ppt_rule_checker_v1';
+let S=JSON.parse(localStorage.getItem(KEY)||'null')||{cur:0,accs:[]};
+if(!S.accs.length) S.accs.push(newAcc());
+function newAcc(){return {nick:'',firm:'mfp',prog:'elite3',size:25000,equity:'',dayStart:'',hwm:'',days:'',best:'',stopPct:0.5,buffer:0,c:{target:10,dll:3,dllOf:'day',mdd:6,mddType:'static',cons:0,minDays:0}}}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const A=()=>S.accs[S.cur];
+const $=id=>document.getElementById(id);
+const usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+
+function rules(a){
+  const p=FIRMS[a.firm].progs[a.prog];
+  if(a.firm!=='custom') return p;
+  const c=a.c; return {...p,target:+c.target||0,dll:+c.dll||0,dllOf:c.dllOf,dayBasis:'balance',mdd:+c.mdd||0,mddType:c.mddType,cons:+c.cons||0,minDays:+c.minDays||0,reset:null};
+}
+
+// ---------- UI wiring ----------
+function fillFirms(){ $('firm').innerHTML=Object.entries(FIRMS).map(([k,f])=>`<option value="${k}">${f.name}</option>`).join(''); }
+function fillProgs(){ const a=A(); $('prog').innerHTML=Object.entries(FIRMS[a.firm].progs).map(([k,p])=>`<option value="${k}">${p.name}</option>`).join(''); if(!FIRMS[a.firm].progs[a.prog]) a.prog=Object.keys(FIRMS[a.firm].progs)[0]; $('prog').value=a.prog; }
+function fillSizes(){ const a=A(),p=FIRMS[a.firm].progs[a.prog];
+  const opts=p.sizes.map(s=>`<option value="${s}">$${s.toLocaleString()}</option>`); if(p.sizeFree) opts.push('<option value="other">Other amount…</option>');
+  $('sizeSel').innerHTML=opts.join(''); $('sizeSel').style.display=p.sizes.length?'':'none';
+  const inList=p.sizes.includes(+a.size);
+  if(!inList && !p.sizeFree){a.size=p.sizes[0];}
+  $('sizeSel').value=inList?String(a.size):(p.sizeFree?'other':String(a.size));
+  $('sizeIn').style.display=(!p.sizes.length||$('sizeSel').value==='other')?'':'none'; $('sizeIn').value=a.size||'';
+}
+function renderAccs(){ $('accs').innerHTML=S.accs.map((a,i)=>`<span class="acc ${i===S.cur?'on':''}" data-i="${i}">${esc(a.nick||FIRMS[a.firm].name+' $'+(+a.size||0).toLocaleString())}</span>`).join(''); }
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function load(){ const a=A(); fillFirms(); $('firm').value=a.firm; fillProgs(); fillSizes();
+  for(const k of ['nick','equity','dayStart','hwm','days','best','stopPct','buffer']) $(k).value=a[k]??'';
+  $('cTarget').value=a.c.target;$('cDll').value=a.c.dll;$('cDllOf').value=a.c.dllOf;$('cMdd').value=a.c.mdd;$('cMddType').value=a.c.mddType;$('cCons').value=a.c.cons;$('cMinDays').value=a.c.minDays;
+  renderAccs(); calc(); }
+document.addEventListener('input',e=>{ const a=A(),id=e.target.id;
+  if(['nick','equity','dayStart','hwm','days','best','stopPct','buffer'].includes(id)) a[id]=e.target.value;
+  if(id==='sizeIn') a.size=+e.target.value||0;
+  const cm={cTarget:'target',cDll:'dll',cDllOf:'dllOf',cMdd:'mdd',cMddType:'mddType',cCons:'cons',cMinDays:'minDays'}; if(cm[id]) a.c[cm[id]]=e.target.value;
+  if(id==='nick') renderAccs(); save(); calc(); });
+$('firm').onchange=e=>{A().firm=e.target.value;fillProgs();fillSizes();save();renderAccs();calc();};
+$('prog').onchange=e=>{A().prog=e.target.value;fillSizes();save();renderAccs();calc();};
+$('sizeSel').onchange=e=>{ if(e.target.value==='other'){$('sizeIn').style.display='';$('sizeIn').focus();} else {A().size=+e.target.value;$('sizeIn').style.display='none';} save();renderAccs();calc();};
+$('accs').onclick=e=>{const i=e.target.dataset.i; if(i!=null){S.cur=+i;save();load();}};
+$('addAcc').onclick=()=>{S.accs.push(newAcc());S.cur=S.accs.length-1;save();load();};
+$('delAcc').onclick=()=>{ if(S.accs.length===1){S.accs=[newAcc()];} else if(confirm('Remove this account from the checker?')){S.accs.splice(S.cur,1);S.cur=0;} save();load();};
+
+// ---------- Day reset helpers ----------
+function zoned(tz,d=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p;}
+function untilReset(r){ if(!r) return null; const p=zoned(r.tz); const nowMin=+p.hour*60+ +p.minute+ +p.second/60; let diff=r.h*60+r.m-nowMin; if(diff<=0) diff+=1440; return diff; }
+const hm=m=>{m=Math.round(m);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+
+// ---------- Core math ----------
+function calc(){
+  const a=A(), R=rules(a), size=+a.size||0;
+  $('customBox').classList.toggle('show',a.firm==='custom');
+  $('hwmBox').style.display=R.mddType==='static'?'none':'';
+  $('bestBox').style.display=R.cons?'':'none';
+  const basis=R.dayBasis==='equity'?'Equity':'Balance';
+  const resetTxt=R.reset?(R.reset.tz===NY?'midnight New York time':(String(R.reset.h).padStart(2,'0')+':'+String(R.reset.m).padStart(2,'0')+' UTC')):'your firm\'s daily reset';
+  $('dayLbl').textContent=`${basis} at the start of today ($)`;
+  $('dayHint').textContent=R.dll?`Use your ${basis.toLowerCase()} at ${resetTxt}.`+(R.reset?` Next reset in ${hm(untilReset(R.reset))}.`:''):'This program has no daily loss limit.';
+  $('dayStart').disabled=!R.dll;
+
+  const eq=num(a.equity), ds=num(a.dayStart)??eq, hw=Math.max(num(a.hwm)??size,size);
+  // floors
+  let dllFloor=null, dllAmt=0;
+  if(R.dll&&ds!=null){ dllAmt=(R.dllOf==='start'?size:ds)*R.dll/100; dllFloor=ds-dllAmt; }
+  let mddFloor=null;
+  if(R.mdd){ const amt=size*R.mdd/100;
+    if(R.mddType==='static') mddFloor=size-amt;
+    else if(R.mddType==='trail') mddFloor=hw-amt;
+    else mddFloor=Math.min(hw-amt,size); }
+  const target=R.target?size*(1+R.target/100):null;
+
+  const room=f=>f==null||eq==null?null:eq-f;
+  const dRoom=room(dllFloor), mRoom=room(mddFloor);
+  const tone=(r,full)=>r==null?'na':r<=0?'bad':(full&&r/full<0.35)?'warn':'ok';
+
+  meter('mDll','Daily loss room',!R.dll?null:dRoom,dllAmt,dllFloor,[['Today\'s floor',dllFloor],['Daily limit',dllAmt]],!R.dll?'No daily loss limit':null);
+  const mAmt=size*(R.mdd||0)/100;
+  meter('mMdd','Max drawdown room',mRoom,mAmt,mddFloor,[['Account floor',mddFloor],['Type',{static:'Static',trail:'Trailing',lock:'Trailing → locks'}[R.mddType]||'—']],!R.mdd?'No max drawdown':null);
+
+  // target
+  const el=$('mTgt');
+  if(!target) el.innerHTML=`<div class="top"><span class="name">Profit target</span></div><div class="big na">None</div><div class="kv">This program has no profit target.</div>`;
+  else { const prog=eq==null?0:(eq-size)/(target-size); const left=eq==null?null:target-eq;
+    el.innerHTML=`<div class="top"><span class="name">Profit target</span><span class="${prog>=1?'ok':''}">${R.target}%</span></div>
+    <div class="big ${prog>=1?'ok':''}">${eq==null?'—':prog>=1?'Hit! 🎉':usd(left)+' to go'}</div>
+    <div class="bar"><i style="width:${Math.max(0,Math.min(100,prog*100))}%;background:linear-gradient(90deg,#7b3cff,#22e39a)"></i></div>
+    <div class="kv">Target equity <b>${usd(target)}</b></div><div class="kv">Progress <b>${eq==null?'—':Math.max(0,prog*100).toFixed(1)+'%'}</b></div>`; }
+
+  // next trade
+  const rooms=[dRoom,mRoom].filter(v=>v!=null); const buf=+a.buffer||0;
+  const maxLoss=rooms.length?Math.min(...rooms)-buf:null; const sp=+a.stopPct||0;
+  const which=rooms.length&&dRoom!=null&&mRoom!=null?(dRoom<=mRoom?'daily loss':'max drawdown'):(dRoom!=null?'daily loss':'max drawdown');
+  $('mNext').innerHTML=`<div class="top"><span class="name">Most you can risk next trade</span></div>
+   <div class="big ${maxLoss!=null&&maxLoss<=0?'bad':''}">${maxLoss==null?'—':maxLoss<=0?'Stop trading':usd(maxLoss)}</div>
+   <div class="kv">Max position size at ${sp||'?'}% stop <b>${maxLoss>0&&sp>0?usd(maxLoss/(sp/100)):'—'}</b></div>
+   <div class="kv">Tightest limit <b>${maxLoss==null?'—':which}</b></div>
+   <div class="kv" style="margin-top:6px">A full stop-out at this size puts you exactly on the line. Size down for safety.</div>`;
+
+  // consistency
+  const ce=$('mCons');
+  if(!R.cons) ce.innerHTML=`<div class="top"><span class="name">Consistency</span></div><div class="big na">No rule</div><div class="kv">This program has no consistency rule.</div>`;
+  else { const prof=eq==null?null:eq-size, best=num(a.best); let txt='—',cls='';
+    if(prof!=null&&best!=null&&prof>0){ const pct=best/prof*100; const need=best/(R.cons/100)-prof; cls=pct<=R.cons?'ok':'bad'; txt=pct.toFixed(1)+'%';
+      ce.innerHTML=`<div class="top"><span class="name">Consistency</span><span>limit ${R.cons}%</span></div><div class="big ${cls}">${txt}</div><div class="kv">Best day vs total profit</div><div class="kv">${cls==='ok'?'You\'re within the rule.':'Make <b>'+usd(need)+'</b> more profit (without a bigger best day) to get back within it.'}</div>`; }
+    else ce.innerHTML=`<div class="top"><span class="name">Consistency</span><span>limit ${R.cons}%</span></div><div class="big na">—</div><div class="kv">Enter your best day once you\'re in profit.</div>`; }
+
+  // days
+  const d=num(a.days);
+  $('mDays').innerHTML=`<div class="top"><span class="name">Trading days</span></div><div class="big ${R.minDays&&d!=null?(d>=R.minDays?'ok':'warn'):''}">${R.minDays?(d??0)+' / '+R.minDays:'No minimum'}</div><div class="kv">${R.minDays?(d>=R.minDays?'Minimum met.':(R.minDays-(d||0))+' more day(s) needed.'):'You can pass as fast as you hit the target.'}</div>`;
+
+  // status
+  const st=$('status'); let cls='s-ok',h='All good',s='You\'re inside every rule.';
+  if(eq==null){cls='s-warn';h='Enter your current equity';s='Fill in "Right now" on the left to check your account.';}
+  else if((dRoom!=null&&dRoom<=0)||(mRoom!=null&&mRoom<=0)){cls='s-bad';h='Rule broken';s=(mRoom!=null&&mRoom<=0?'Your equity is at or below the max drawdown floor.':'Your equity is at or below today\'s daily loss floor.')+' Check your firm dashboard.';}
+  else if(target&&eq>=target){cls='s-win';h='Target reached';s='Your equity is at or above the profit target'+(R.minDays&&(d||0)<R.minDays?', but you still need more trading days.':'.');}
+  else if(maxLoss!=null&&maxLoss<Math.max(size*0.005,1)){cls='s-bad';h='Danger zone';s='You have almost no room left. One small loss could breach.';}
+  else if((dRoom!=null&&dRoom<dllAmt*0.35)||(mRoom!=null&&mRoom<mAmt*0.35)){cls='s-warn';h='Getting close';s='You\'ve used most of a limit. Size down or stop for the day.';}
+  if(cls==='s-ok'||cls==='s-win'){ const prof=eq==null?null:eq-size, best=num(a.best);
+    if(R.cons&&prof>0&&best!=null&&best/prof*100>R.cons){h=cls==='s-win'?'Target reached, consistency not met':'Consistency not met';cls='s-warn';s='Your best day is more than '+R.cons+'% of your total profit, so you can\'t pass or get paid yet.';} }
+  st.className='status '+cls; st.innerHTML=`<div>${h}<small>${s}</small></div>`;
+
+  // rules table
+  const fname=FIRMS[a.firm].name, pn=FIRMS[a.firm].progs[a.prog].name;
+  $('ruleTable').innerHTML=[['Firm / program',fname+' · '+pn],['Starting balance',usd(size)],['Profit target',R.target?R.target+'% ('+usd(size*R.target/100)+')':'None'],
+   ['Daily loss',R.dll?R.dll+'% of '+(R.dllOf==='start'?'starting balance':'day-start balance')+' ('+(R.dllOf==='start'?usd(size*R.dll/100):'changes daily')+')':'None'],
+   ['Daily reset',R.dll?resetTxt:'—'],['Max drawdown',R.mdd?R.mdd+'% '+({static:'static',trail:'trailing',lock:'trailing, locks at start'}[R.mddType])+' ('+usd(mAmt)+')':'None'],
+   ['Consistency',R.cons?'Best day ≤ '+R.cons+'% of total profit':'None'],['Minimum days',R.minDays||'None']].map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  $('ruleNotes').innerHTML=(R.notes||[]).map(n=>`<li>${n}</li>`).join('');
+  const src=FIRMS[a.firm].src; $('ruleSrc').innerHTML=src?`Source: <a href="${src}" target="_blank" rel="noopener">${src}</a> (read Dec 17, 2026)`:'';
+}
+function meter(id,name,r,full,floor,kvs,none){
+  const el=$(id);
+  if(none){el.innerHTML=`<div class="top"><span class="name">${name}</span></div><div class="big na">${none}</div>`;return;}
+  const pct=r==null||!full?0:Math.max(0,Math.min(100,r/full*100));
+  const cls=r==null?'na':r<=0?'bad':pct<35?'warn':'ok';
+  const col={ok:'var(--green)',warn:'var(--amber)',bad:'var(--red)',na:'#444'}[cls];
+  el.innerHTML=`<div class="top"><span class="name">${name}</span><span class="${cls}">${r==null?'':pct.toFixed(0)+'% left'}</span></div>
+   <div class="big ${cls}">${r==null?'—':r<=0?'Breached':usd(r)}</div>
+   <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
+   ${kvs.map(([k,v])=>`<div class="kv">${k} <b>${typeof v==='number'?usd(v):(v??'—')}</b></div>`).join('')}`;
+}
+load(); setInterval(()=>{ if(rules(A()).reset) calc(); },30000);
+</script>
+</body>
+</html>
